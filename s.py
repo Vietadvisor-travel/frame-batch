@@ -82,6 +82,8 @@ def main():
     if os.path.isdir(f'{W}/cache'): merge(f'{W}/cache', C); shutil.rmtree(f'{W}/cache')
     M, E = json.load(open(f'{W}/meta.json')), json.load(open(f'{W}/m.json'))
     STAGE[0] = 'deps'; T['fetch'] = time.time() - t0
+    fv = subprocess.run(['ffmpeg', '-version'], capture_output=True, text=True).stdout.split()[2:3]
+    if M.get('ffmpeg') and fv and fv[0].split('-')[0] != M['ffmpeg']: raise RuntimeError('ffmpeg differs')   # the picture would differ
     pip = [sys.executable, '-m', 'pip', 'install', '-q', '--disable-pip-version-check']
     want = M['pip'] + (M['torch'] if E.get('torch') else [])
     idx = ['--extra-index-url', 'https://download.pytorch.org/whl/cpu'] if E.get('torch') else []

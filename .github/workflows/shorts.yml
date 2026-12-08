@@ -21,7 +21,7 @@ jobs:
   go:
     needs: plan
     if: needs.plan.outputs.m != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # same OS + ffmpeg 6.1 as the caller (ubuntu-latest = 26.04 decodes/filters differently)
     timeout-minutes: 150
     strategy:
       fail-fast: false
