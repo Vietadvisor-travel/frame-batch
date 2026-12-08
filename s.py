@@ -48,13 +48,24 @@ def mark(kind, text=''):
     except Exception: pass
 
 
+def alive():
+    """False once the caller deleted the batch folder (it moved on): the slice stops instead of burning a runner."""
+    try: return not json.load(req(f"https://www.googleapis.com/drive/v3/files/{J['o']}?fields=trashed&supportsAllDrives=true", tries=2)).get('trashed')
+    except RuntimeError as e: return 'drive 404' not in str(e)
+    except Exception: return True
+
+
 def sh(cmd, cwd=None, env=None, tries=1):
     for k in range(tries):
-        r = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if r.returncode == 0: return r
+        with open('/tmp/sh.log', 'wb') as lf: p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=lf, stderr=subprocess.STDOUT)
+        n = 0
+        while p.poll() is None:
+            time.sleep(5); n += 1
+            if n % 12 == 0 and not alive(): p.kill(); raise SystemExit(0)
+        if p.returncode == 0: return
         time.sleep(5)
-    LOG.append(r.stdout.decode('utf-8', 'replace')[-3000:])
-    raise RuntimeError(f'exit {r.returncode}')
+    LOG.append(open('/tmp/sh.log', 'rb').read().decode('utf-8', 'replace')[-3000:])
+    raise RuntimeError(f'exit {p.returncode}')
 
 
 def merge(src, dst):
@@ -99,6 +110,7 @@ def main():
 # a failed slice is REPORTED (the `.fail` marker, with its details, in the private folder) and the job still ends green: the caller
 # renders that slice itself. A batch whose pack is gone (the caller already moved on) simply ends.
 try: main(); print('ok', {k: round(v) for k, v in T.items()})
+except SystemExit: print('batch withdrawn')
 except BaseException as e:
     if STAGE[0] == 'fetch' and 'drive 404' in str(e): print('batch withdrawn')
     else:

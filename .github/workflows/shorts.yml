@@ -7,8 +7,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: slices
-  cancel-in-progress: true
+  group: slices-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   plan:
     runs-on: ubuntu-latest
