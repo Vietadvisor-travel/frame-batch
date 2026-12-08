@@ -1,0 +1,95 @@
+name: slices
+run-name: slices
+on:
+  push:
+    branches: [main]
+    paths: [shorts.json]
+permissions:
+  contents: read
+concurrency:
+  group: slices
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.p.outputs.m }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "m=$(python3 -c 'import json;print(json.dumps(json.load(open("shorts.json"))["todo"]))')" >> "$GITHUB_OUTPUT"
+  go:
+    needs: plan
+    if: needs.plan.outputs.m != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        i: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # caches hold only public tools and public model weights, never the packs
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-0
+          restore-keys: pip-
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: pw-0
+          restore-keys: pw-
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/autoshorts/fx/depth/rife
+          key: hf-0
+          restore-keys: hf-
+      - run: |
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq ffmpeg libegl1 libegl-mesa0 libgl1-mesa-dri libgles2 fonts-inter fonts-noto-color-emoji fonts-dejavu-core fonts-liberation2 >/dev/null 2>&1
+      - run: python3 s.py ${{ matrix.i }}
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+      - id: k
+        if: always()
+        run: |
+          rm -rf ~/.cache/autoshorts/clips ~/.cache/autoshorts/detext ~/.cache/autoshorts/music ~/.cache/autoshorts/kit /tmp/w /tmp/o
+          echo "pip=pip-$(python3 -m pip freeze 2>/dev/null | md5sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "pw=pw-$(ls ~/.cache/ms-playwright 2>/dev/null | md5sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "hf=hf-$( (ls ~/.cache/huggingface/hub; ls ~/.cache/autoshorts/fx/depth/rife) 2>/dev/null | md5sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.k.outputs.pip }}
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: ${{ steps.k.outputs.pw }}
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/autoshorts/fx/depth/rife
+          key: ${{ steps.k.outputs.hf }}
