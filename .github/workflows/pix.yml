@@ -1,0 +1,41 @@
+name: pix
+run-name: pix
+on:
+  push:
+    branches: [main]
+    paths: [pix.json]
+permissions:
+  contents: read
+concurrency:
+  group: pix-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  go:
+    # the commit message is the plan: {"i": [slice numbers], "v": "<browser tool version>"} (no separate planning job)
+    if: startsWith(github.event.head_commit.message, '{')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 40
+      matrix:
+        i: ${{ fromJson(github.event.head_commit.message).i }}
+    steps:
+      - uses: actions/checkout@v4
+      # the cache holds only public tools, never the packs
+      - id: c
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/t
+          key: pix-${{ fromJson(github.event.head_commit.message).v }}
+      - run: python3 p.py ${{ matrix.i }}
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+      - uses: actions/cache/save@v4
+        if: always() && steps.c.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: ~/t
+          key: pix-${{ fromJson(github.event.head_commit.message).v }}
