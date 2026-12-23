@@ -11,13 +11,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   go:
-    # the commit message is the plan: {"i": [slice numbers], "v": "<browser tool version>"} (no separate planning job)
+    # the commit message is the plan: {"i": [slice numbers], "v": "<browser tool version>", "p": how many at a time} (no separate planning job)
     if: startsWith(github.event.head_commit.message, '{')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 40
+      max-parallel: ${{ fromJson(github.event.head_commit.message).p || 20 }}
       matrix:
         i: ${{ fromJson(github.event.head_commit.message).i }}
     steps:

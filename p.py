@@ -57,6 +57,13 @@ def alive():
     except Exception: return True
 
 
+def taken():
+    """Already back, or a later round is on it (the caller stopped and went on): nothing to do here."""
+    q = urllib.parse.urlencode({'q': f"'{J['o']}' in parents and trashed = false", 'fields': 'files(name)', 'pageSize': 1000, 'supportsAllDrives': 'true', 'includeItemsFromAllDrives': 'true'})
+    x = [f['name'].split('.') for f in json.load(req(f'{API}?{q}'))['files']]
+    return any(n[1:] == [str(I), 'tar'] or (n[1:] == [str(I), 'start'] and int(n[0]) > R) for n in x if len(n) == 3)
+
+
 def sh(cmd, **k):
     """Run quietly; the output goes to the returned text, a non-zero exit raises with its tail."""
     with open('/tmp/sh.log', 'w+b') as lf:
@@ -73,6 +80,7 @@ def sh(cmd, **k):
 
 # a failed slice is REPORTED in the private folder and the job still ends green: the caller decides what to do with it
 try:
+    if taken(): raise SystemExit(0)
     fetch(J['c'], '/tmp/c.tgz'); tarfile.open('/tmp/c.tgz').extractall(W, filter='tar'); mark('start')
     sys.path.insert(0, W); import job
     out = job.main(I, sys.modules['__main__']); send(out, f'{R}.{I}.tar'); print('ok', round(time.time() - T0))
