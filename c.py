@@ -75,7 +75,8 @@ def setup(work, reel, edl):
         "fonts-dejavu-core", "fonts-liberation2", "libsndfile1")
     packages = ["opencv-python-headless==4.11.0.86", "numpy", "Pillow", "fonttools", "scipy", "soundfile"]
     matte = any(f["kind"] == "behind_subject" for b in edl["beats"] for f in b.get("fx", []))
-    if matte or edl.get("voice"):
+    smooth = any(b.get("smooth") for b in edl["beats"])                       # fx/neural.py fetches its own MIT models
+    if matte or smooth or edl.get("voice"):
         packages.append("onnxruntime")
     if edl.get("voice"):
         packages += ["kokoro-onnx==0.4.9", "faster-whisper==1.2.1", "av==19.0.2"]
@@ -90,10 +91,6 @@ def setup(work, reel, edl):
             with path.open("rb") as model:
                 if hashlib.file_digest(model, "sha256").hexdigest() != checksum:
                     raise ValueError("model checksum")
-    if matte:
-        model = "rvm_mobilenetv3_fp32.onnx"
-        run("curl", "-fsSL", "--retry", "3", "-o", cache / model,
-            f"https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/{model}")
     run("npm", "ci", "--no-audit", "--no-fund", cwd=reel)
     pw = (work / "pw").read_text()
     if not re.fullmatch(r"\d+\.\d+\.\d+", pw):
