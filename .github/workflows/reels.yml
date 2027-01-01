@@ -1,0 +1,55 @@
+name: reels
+run-name: reels
+on:
+  push:
+    branches: [main]
+    paths: [reels.json]
+permissions:
+  contents: read
+concurrency:
+  group: reels-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      m: ${{ steps.plan.outputs.m }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          todo = json.load(open("reels.json"))["todo"]
+          assert isinstance(todo, list) and all(type(i) is int and i >= 0 for i in todo)
+          print("m=" + json.dumps(todo))
+          PY
+  go:
+    needs: plan
+    if: needs.plan.outputs.m != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        i: ${{ fromJSON(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 c.py "$INDEX"
+        env:
+          INDEX: ${{ matrix.i }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
