@@ -1,0 +1,45 @@
+name: k
+run-name: k
+on:
+  push:
+    branches: [main]
+    paths: [k.json]
+permissions:
+  contents: read
+concurrency:
+  group: k-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  go:
+    # the commit message is the plan, ids and numbers only: {"o": "<private folder>", "v": "<cache key>", "n": try, "i": [machines]}
+    if: startsWith(github.event.head_commit.message, '{')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        i: ${{ fromJson(github.event.head_commit.message).i }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # the cache holds only public packages and public model weights, never anything from the packs
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/k
+          key: k-${{ fromJson(github.event.head_commit.message).v }}
+      - id: k
+        run: python3 k.py
+        env:
+          PLAN: ${{ github.event.head_commit.message }}
+          I: ${{ matrix.i }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+      - uses: actions/cache/save@v4
+        if: always() && steps.k.outputs.moi == '1'
+        continue-on-error: true
+        with:
+          path: ~/k
+          key: k-${{ fromJson(github.event.head_commit.message).v }}
