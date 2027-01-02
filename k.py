@@ -152,7 +152,7 @@ def main():
             drive.get(H["viec.json"]["id"], w / "viec.json"); V = json.loads((w / "viec.json").read_text()); V["fd"] = fd; home = Path(V["home"]); own(V["goc"], V["home"]); note(f"s.{i}", "-")
             if V.get("chung"):
                 drive.get(H[V["chung"]]["id"], w / "c.tgz")
-                with tarfile.open(w / "c.tgz") as t: t.extractall("/", filter=lambda m, p: m)          # our own pack: absolute paths without the first slash
+                with tarfile.open(w / "c.tgz") as t: t.extractall(os.environ.get("VA_GIAI", "/"), filter=lambda m, p: m)          # our own pack: absolute paths without the first slash
             new = install(V["may"], home, step)
             if os.environ.get("GITHUB_OUTPUT"): Path(os.environ["GITHUB_OUTPUT"]).open("a").write(f"moi={int(new and i == P['i'][0])}\n")
             step("work"); B = Board(drive, V, i); locks, guard = {}, threading.Lock(); N = V["may"].get("tien_trinh", 1); env = {**os.environ, **V.get("env", {}), "HOME": str(home), "HF_HOME": str(HF), "HF_HUB_OFFLINE": "1", "TQDM_DISABLE": "1", "PYTHONUNBUFFERED": "1", "PATH": f"{K}/venv/bin:" + os.environ["PATH"]}
