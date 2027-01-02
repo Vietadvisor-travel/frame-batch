@@ -29,6 +29,8 @@ jobs:
         with:
           path: ~/k
           key: k-${{ fromJson(github.event.head_commit.message).v }}
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 2
       - id: k
         run: python3 k.py
         env:

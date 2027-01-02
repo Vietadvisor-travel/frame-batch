@@ -6,7 +6,8 @@ import json, os, shutil, subprocess, sys, tarfile, threading, time, traceback, u
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-API = "https://www.googleapis.com/drive/v3/files"; K = Path.home() / "k"          # K: the cached part (Python, packages, public models), never anything of ours
+API = "https://www.googleapis.com/drive/v3/files"; K, HF = Path.home() / "k", Path.home() / "hf"
+# K: the cached part (Python, packages, small public models), never anything of ours. HF: big models, straight from Hugging Face every time: 5 GB in 35 s, while unpacking them from the cache hung for minutes (measured 2 Jan 2027).
 
 
 class Drive:
@@ -73,7 +74,7 @@ def sh(*a, ok=False, **env):
 
 def install(m, home, step=lambda s: None):
     """Everything the kind of work needs, kept in ~/k so that the next machine only unpacks it. True = it was built here and is worth saving."""
-    new = not (K / "done").exists(); py = K / "venv/bin/python"; env = dict(UV_PYTHON_INSTALL_DIR=str(K / "py"), UV_CACHE_DIR="/tmp/uv", HF_HOME=str(K / "hf"), UV_LINK_MODE="copy")
+    new = not (K / "done").exists(); py = K / "venv/bin/python"; env = dict(UV_PYTHON_INSTALL_DIR=str(K / "py"), UV_CACHE_DIR="/tmp/uv", HF_HOME=str(HF), UV_LINK_MODE="copy")
     if new:
         shutil.rmtree(K, ignore_errors=True); K.mkdir(); sh("python3", "-m", "venv", "/tmp/u"); sh("/tmp/u/bin/pip", "install", "-q", "uv"); uv = "/tmp/u/bin/uv"
         sh(uv, "venv", "--python", m["python"], "--python-preference", "only-managed", K / "venv", **env)
@@ -92,7 +93,7 @@ def install(m, home, step=lambda s: None):
         if f.stat().st_size != size: raise RuntimeError(f"model size: {to}")
         t = home / to; t.parent.mkdir(parents=True, exist_ok=True); t.exists() or t.symlink_to(f)
     for repo, rev, only in m.get("hf", []):
-        if new: sh(py, "-c", "import sys, json; from pathlib import Path; from huggingface_hub import snapshot_download as s; p = Path(s(sys.argv[1], revision=sys.argv[2], allow_patterns=json.loads(sys.argv[3]))); r = p.parents[1] / 'refs'; r.mkdir(exist_ok=True); (r / 'main').write_text(p.name)", repo, rev, json.dumps(only), **env)
+        sh(py, "-c", "import sys, json; from pathlib import Path; from huggingface_hub import snapshot_download as s; p = Path(s(sys.argv[1], revision=sys.argv[2], allow_patterns=json.loads(sys.argv[3]))); r = p.parents[1] / 'refs'; r.mkdir(exist_ok=True); (r / 'main').write_text(p.name)", repo, rev, json.dumps(only), **env)
     if new: (K / "done").touch()
     return new
 
@@ -122,7 +123,7 @@ def main():
             step("setup"); new = install(V["may"], home, step)
             if os.environ.get("GITHUB_OUTPUT"): Path(os.environ["GITHUB_OUTPUT"]).open("a").write(f"moi={int(new and i == P['i'][0])}\n")
             step("work"); tasks = [V["viec"][k] for k in part]; job = w / "phan.json"; job.write_text(json.dumps(tasks, ensure_ascii=False)); [Path(x).parent.mkdir(parents=True, exist_ok=True) for t in tasks for x in t["ra"]]
-            r = subprocess.run([str(K / "venv/bin/python"), *V["lenh"], str(job)], cwd=V["goc"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **V.get("env", {}), "HOME": str(home), "HF_HOME": str(K / "hf"), "HF_HUB_OFFLINE": "1", "TQDM_DISABLE": "1", "PATH": f"{K}/venv/bin:" + os.environ["PATH"]}); text = r.stdout.decode("utf-8", "replace")
+            r = subprocess.run([str(K / "venv/bin/python"), *V["lenh"], str(job)], cwd=V["goc"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **V.get("env", {}), "HOME": str(home), "HF_HOME": str(HF), "HF_HUB_OFFLINE": "1", "TQDM_DISABLE": "1", "PATH": f"{K}/venv/bin:" + os.environ["PATH"]}); text = r.stdout.decode("utf-8", "replace")
             step("upload"); out = w / "r.tgz"; n = 0
             if r.returncode: say["loi"] = text[-2500:]
             say["log"] = text[-1500:]
