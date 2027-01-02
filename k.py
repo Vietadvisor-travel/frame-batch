@@ -106,7 +106,8 @@ def main():
     P = json.loads(os.environ["PLAN"]); i = int(os.environ["I"]); drive = Drive(take=True); w = Path("/tmp/va"); w.mkdir(); T = [("start", time.time())]; step = lambda s: T.append((s, time.time())); say = {}
     try:
         try:
-            step("fetch"); H = drive.ls(P["o"]); drive.get(H["viec.json"]["id"], w / "viec.json"); V = json.loads((w / "viec.json").read_text()); home, part = Path(V["home"]), V["phan"][i]; own(V["goc"], V["home"]); done = Path(V["goc"]) / ".farm"; done.mkdir(exist_ok=True)
+            step("fetch"); H = drive.ls(P["o"]); "viec.json" in H or sys.exit(0)          # nobody is waiting any more
+            drive.get(H["viec.json"]["id"], w / "viec.json"); V = json.loads((w / "viec.json").read_text()); home, part = Path(V["home"]), V["phan"][i]; own(V["goc"], V["home"]); done = Path(V["goc"]) / ".farm"; done.mkdir(exist_ok=True)
             (w / "up").write_text(str(i)); drive.put(w / "up", f"{i}.{P['n']}.start", P["o"])
             def lay(x):
                 name, paths = x; f = w / name; drive.get(H[name]["id"], f)
